@@ -38,9 +38,14 @@ export default function GeneratePage() {
 
     return (
         <Layout>
-            <div className="py-10 md:py-16 max-w-7xl mx-auto">
+            <div className="py-10 md:py-16 max-w-7xl mx-auto px-4 sm:px-6 relative">
+                {/* Blue Accent Spots */}
+                <div className="absolute top-10 -left-20 w-80 h-80 bg-blue-500/25 rounded-full blur-3xl pointer-events-none"></div>
+                <div className="absolute bottom-20 -right-32 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none"></div>
+                <div className="absolute top-80 right-0 w-72 h-72 bg-blue-400/15 rounded-full blur-2xl pointer-events-none"></div>
+
                 {/* Header */}
-                <div className="mb-10">
+                <div className="mb-10 relative z-10">
                     <h1 className="text-3xl md:text-4xl font-semibold text-gray-100 mb-2">
                         Generate Thumbnail
                     </h1>
