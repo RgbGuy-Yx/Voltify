@@ -1,5 +1,4 @@
 import SectionTitle from "../components/section-title";
-import { motion } from "framer-motion";
 import { Check } from "lucide-react";
 
 export default function TrustedCompanies() {
@@ -58,18 +57,14 @@ export default function TrustedCompanies() {
         <section className="flex flex-col items-center py-20">
             <SectionTitle title="Simple Pricing" description="Choose the plan that fits your creation schedule. Cancel anytime." />
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto px-6 mt-16">
-                {pricingPlans.map((plan, index) => (
-                    <motion.div
+                {pricingPlans.map((plan) => (
+                    <div
                         key={plan.name}
                         className={`relative rounded-2xl p-8 border transition ${
                             plan.popular
                                 ? "border-blue-500 bg-slate-900/80"
                                 : "border-slate-800 bg-slate-900/80"
                         }`}
-                        initial={{ y: 150, opacity: 0 }}
-                        whileInView={{ y: 0, opacity: 1 }}
-                        viewport={{ once: true }}
-                        transition={{ delay: index * 0.2, type: "spring", stiffness: 320, damping: 70, mass: 1 }}
                     >
                         {plan.popular && (
                             <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
@@ -100,7 +95,7 @@ export default function TrustedCompanies() {
                                 </li>
                             ))}
                         </ul>
-                    </motion.div>
+                    </div>
                 ))}
             </div>
         </section>

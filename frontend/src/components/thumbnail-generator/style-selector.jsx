@@ -1,16 +1,15 @@
 import { useState } from "react";
-import { ChevronDown, Minimize2, Image, Palette, Film, Sparkles, Briefcase } from "lucide-react";
+import { ChevronDown, Minimize2, Image, Palette, Sparkles, Briefcase } from "lucide-react";
 
 export default function StyleSelector({ value, onChange }) {
     const [isOpen, setIsOpen] = useState(false);
 
     const styles = [
-        { id: "modern", label: "Modern Minimalist", icon: Minimize2 },
-        { id: "photorealistic", label: "Photorealistic", icon: Image },
-        { id: "abstract", label: "Abstract Art", icon: Palette },
-        { id: "cinematic", label: "Cinematic", icon: Film },
-        { id: "bold", label: "Bold & Colorful", icon: Sparkles },
-        { id: "professional", label: "Professional", icon: Briefcase },
+        { id: "Bold & Graphic", label: "Bold & Graphic", icon: Sparkles },
+        { id: "Tech/Futuristic", label: "Tech/Futuristic", icon: Briefcase },
+        { id: "Minimalist", label: "Minimalist", icon: Minimize2 },
+        { id: "Photorealistic", label: "Photorealistic", icon: Image },
+        { id: "Illustrated", label: "Illustrated", icon: Palette },
     ];
 
     const selectedStyle = styles.find(s => s.id === value);

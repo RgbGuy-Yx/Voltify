@@ -7,6 +7,7 @@ import YtPreviewPage from "./pages/yt-preview";
 import MyContactPage from "./pages/my-contact";
 import LoginPage from "./pages/login";
 import SignupPage from "./pages/signup";
+import AboutPage from "./pages/about";
 
 export default function App() {
     return (
@@ -17,6 +18,7 @@ export default function App() {
             <Route path="/my-generation/:thumbnailId" element={<ThumbnailPreviewPage />} />
             <Route path="/yt-preview/:thumbnailId" element={<YtPreviewPage />} />
             <Route path="/my-contact" element={<MyContactPage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
         </Routes>

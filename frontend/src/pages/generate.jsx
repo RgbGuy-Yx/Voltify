@@ -2,20 +2,22 @@ import { useState } from "react";
 import Layout from "../components/layout";
 import ThumbnailGenerator from "../components/thumbnail-generator/thumbnail-generator";
 import PreviewPanel from "../components/thumbnail-generator/preview-panel";
+import axiosInstance from "../utils/axiosInstance";
 
 export default function GeneratePage() {
     const [formData, setFormData] = useState({
         title: "",
-        aspectRatio: "16:9",
-        style: "modern",
-        colorScheme: "vibrant",
-        modelTier: "basic",
-        userPhoto: null,
-        additionalPrompt: "",
+        description: "",
+        style: "Bold & Graphic",
+        aspect_ratio: "16:9",
+        color_scheme: "vibrant",
+        text_overlay: true,
+        user_prompt: "",
     });
 
-    const [previewImage, setPreviewImage] = useState(null);
-    const [isGenerating, setIsGenerating] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [generatedThumbnail, setGeneratedThumbnail] = useState(null);
+    const [error, setError] = useState("");
 
     const handleFormChange = (field, value) => {
         setFormData((prev) => ({
@@ -24,16 +26,19 @@ export default function GeneratePage() {
         }));
     };
 
-    const handleGenerate = () => {
-        // Placeholder for API integration
-        setIsGenerating(true);
-        console.log("Generating thumbnail with:", formData);
-        
-        // Simulate generation
-        setTimeout(() => {
-            setIsGenerating(false);
-            // setPreviewImage(generatedImage); // Will be set by API response
-        }, 2000);
+    const handleGenerate = async (e) => {
+        e?.preventDefault();
+        setLoading(true);
+        setError("");
+
+        try {
+            const res = await axiosInstance.post("/thumbnails", formData);
+            setGeneratedThumbnail(res.data.thumbnail);
+        } catch (error) {
+            setError(error.response?.data?.message || "Generation failed");
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -52,6 +57,9 @@ export default function GeneratePage() {
                     <p className="text-gray-500 text-sm">
                         Configure your AI thumbnail and preview it in real-time
                     </p>
+                    {error && (
+                        <p className="text-red-400 text-sm mt-2">{error}</p>
+                    )}
                 </div>
 
                 {/* Two Column Layout */}
@@ -62,16 +70,16 @@ export default function GeneratePage() {
                             formData={formData}
                             onFormChange={handleFormChange}
                             onGenerate={handleGenerate}
-                            isGenerating={isGenerating}
+                            loading={loading}
                         />
                     </div>
 
                     {/* Right Column - Preview (60%) */}
                     <div className="lg:col-span-3">
                         <PreviewPanel
-                            previewImage={previewImage}
-                            isGenerating={isGenerating}
-                            aspectRatio={formData.aspectRatio}
+                            previewImage={generatedThumbnail?.image_url || null}
+                            isGenerating={loading}
+                            aspectRatio={formData.aspect_ratio}
                         />
                     </div>
                 </div>

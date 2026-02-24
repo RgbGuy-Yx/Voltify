@@ -2,25 +2,41 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Eye, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import Layout from "../components/layout";
-import { dummyThumbnails } from "../assets/assets";
+import axiosInstance from "../utils/axiosInstance";
 
 export default function MyGenerationPage() {
     const [thumbnails, setThumbnails] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [errorMessage, setErrorMessage] = useState("");
     const skeletonItems = useMemo(() => Array.from({ length: 6 }), []);
 
-    const handleDelete = (thumbnailId) => {
-        setThumbnails((prev) => prev.filter((item) => item._id !== thumbnailId));
+    const handleDelete = async (thumbnailId) => {
+        try {
+            await axiosInstance.delete(`/thumbnails/${thumbnailId}`);
+            setThumbnails((prev) => prev.filter((item) => item._id !== thumbnailId));
+        } catch (error) {
+            const backendMessage = error?.response?.data?.message;
+            console.error("Delete failed:", backendMessage || error);
+        }
     };
 
     useEffect(() => {
-        // Simulate API call with setTimeout
-        const timer = setTimeout(() => {
-            setThumbnails(dummyThumbnails);
-            setIsLoading(false);
-        }, 1200);
+        const fetchThumbnails = async () => {
+            setIsLoading(true);
+            setErrorMessage("");
 
-        return () => clearTimeout(timer);
+            try {
+                const response = await axiosInstance.get("/thumbnails");
+                setThumbnails(response.data?.thumbnails || []);
+            } catch (error) {
+                const backendMessage = error?.response?.data?.message;
+                setErrorMessage(backendMessage || "Failed to load thumbnails.");
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchThumbnails();
     }, []);
 
     // Skeleton Loader Component
@@ -42,6 +58,15 @@ export default function MyGenerationPage() {
                     {skeletonItems.map((_, index) => (
                         <SkeletonCard key={`skeleton-${index}`} />
                     ))}
+                </div>
+            );
+        }
+
+        if (errorMessage) {
+            return (
+                <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
+                    <h2 className="text-3xl font-bold text-red-400 mb-3">Error</h2>
+                    <p className="text-gray-400 mb-8">{errorMessage}</p>
                 </div>
             );
         }
@@ -74,7 +99,7 @@ export default function MyGenerationPage() {
                     >
                         <div className="relative w-full h-48 bg-gray-700 overflow-hidden">
                             <img
-                                src={thumbnail.image_url}
+                                src={thumbnail.cloudinary_image_url || thumbnail.image_url}
                                 alt={thumbnail.title}
                                 className="w-full h-full object-cover transition-all duration-300 group-hover:brightness-110"
                             />
@@ -100,7 +125,7 @@ export default function MyGenerationPage() {
                             <div className="flex items-center justify-end gap-2 pt-4">
                                 <Link
                                     to={`/yt-preview/${thumbnail._id}?thumbnail_url=${encodeURIComponent(
-                                        thumbnail.image_url || ""
+                                        thumbnail.cloudinary_image_url || thumbnail.image_url || ""
                                     )}&title=${encodeURIComponent(thumbnail.title || "")}`}
                                     state={{ thumbnail }}
                                     aria-label="Preview thumbnail"
@@ -109,7 +134,7 @@ export default function MyGenerationPage() {
                                     <Eye className="w-4 h-4" />
                                 </Link>
                                 <a
-                                    href={thumbnail.image_url}
+                                    href={thumbnail.cloudinary_image_url || thumbnail.image_url}
                                     download
                                     aria-label="Download thumbnail"
                                     className="inline-flex items-center justify-center rounded-full border border-gray-700 text-gray-300 hover:text-white hover:border-blue-500 transition-colors w-9 h-9"

@@ -25,7 +25,14 @@ const signup = async (req, res) => {
 
 		req.session.userId = user._id;
 
-		return res.status(201).json({ message: "Signup successful" });
+		// Save session before sending response
+		req.session.save((err) => {
+			if (err) {
+				return res.status(500).json({ message: "Session save failed", error: err.message });
+			}
+
+			return res.status(201).json({ message: "Signup successful" });
+		});
 	} catch (error) {
 		return res.status(500).json({ message: "Signup failed", error: error.message });
 	}
@@ -53,7 +60,14 @@ const login = async (req, res) => {
 
 		req.session.userId = user._id;
 
-		return res.status(200).json({ message: "Login successful" });
+		// Save session before sending response
+		req.session.save((err) => {
+			if (err) {
+				return res.status(500).json({ message: "Session save failed", error: err.message });
+			}
+
+			return res.status(200).json({ message: "Login successful" });
+		});
 	} catch (error) {
 		return res.status(500).json({ message: "Login failed", error: error.message });
 	}
@@ -70,8 +84,27 @@ const logout = (req, res) => {
 	});
 };
 
+const getMe = async (req, res) => {
+	if (!req.session || !req.session.userId) {
+		return res.status(401).json({ message: "Not authorized. Please login." });
+	}
+
+	try {
+		const user = await User.findById(req.session.userId);
+
+		if (!user) {
+			return res.status(401).json({ message: "Not authorized. Please login." });
+		}
+
+		return res.status(200).json({ user });
+	} catch (error) {
+		return res.status(500).json({ message: "Failed to fetch user" });
+	}
+};
+
 module.exports = {
 	signup,
 	login,
 	logout,
+	getMe,
 };

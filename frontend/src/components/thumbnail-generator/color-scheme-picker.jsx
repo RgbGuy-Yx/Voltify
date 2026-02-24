@@ -1,13 +1,13 @@
 export default function ColorSchemePicker({ value, onChange }) {
     const colorSchemes = [
         { id: "vibrant", color: "from-purple-600 to-pink-600" },
-        { id: "cool", color: "from-blue-600 to-cyan-600" },
-        { id: "warm", color: "from-yellow-600 to-orange-600" },
+        { id: "neon", color: "from-blue-600 to-cyan-600" },
+        { id: "pastel", color: "from-yellow-600 to-orange-600" },
         { id: "sunset", color: "from-red-600 to-purple-600" },
         { id: "forest", color: "from-green-600 to-emerald-600" },
-        { id: "neutral", color: "from-gray-600 to-gray-800" },
+        { id: "monochrome", color: "from-gray-600 to-gray-800" },
         { id: "ocean", color: "from-cyan-500 to-blue-700" },
-        { id: "peach", color: "from-pink-500 to-orange-500" },
+        { id: "purple", color: "from-pink-500 to-orange-500" },
     ];
 
     return (
@@ -28,7 +28,7 @@ export default function ColorSchemePicker({ value, onChange }) {
                         title={scheme.id}
                     >
                         <div
-                            className={`w-full h-full rounded-md bg-gradient-to-r ${scheme.color}`}
+                            className={`w-full h-full rounded-md bg-linear-to-r ${scheme.color}`}
                         />
                     </button>
                 ))}

@@ -51,6 +51,9 @@ const thumbnailSchema = new mongoose.Schema(
     image_url: {
       type: String,
     },
+    cloudinary_image_url: {
+      type: String,
+    },
     prompt_used: {
       type: String,
     },

@@ -1,16 +1,23 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useContext } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { User, Mail, Lock } from "lucide-react";
 import Layout from "../components/layout";
+import axiosInstance from "../utils/axiosInstance";
+import { AuthContext } from "../context/AuthContext";
 
 export default function SignupPage() {
+    const { checkAuth } = useContext(AuthContext);
+    const navigate = useNavigate();
     const [formData, setFormData] = useState({
         name: "",
         email: "",
         password: "",
         confirmPassword: "",
     });
+    const [loading, setLoading] = useState(false);
+    const [errorMessage, setErrorMessage] = useState("");
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -20,23 +27,67 @@ export default function SignupPage() {
         });
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
+        setErrorMessage("");
+
+        // Validate passwords match
         if (formData.password !== formData.confirmPassword) {
-            console.log("Passwords do not match");
+            setErrorMessage("Passwords do not match");
             return;
         }
-        console.log("Signup Data:", {
-            name: formData.name,
-            email: formData.email,
-            password: formData.password,
-        });
-        // Backend integration will go here
+
+        // Validate all fields are filled
+        if (!formData.name || !formData.email || !formData.password) {
+            setErrorMessage("All fields are required");
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            const payload = {
+                name: formData.name,
+                email: formData.email,
+                password: formData.password,
+            };
+            
+            console.log("[Signup] Sending payload:", payload);
+            
+            const response = await axiosInstance.post("/auth/signup", payload);
+            
+            console.log("[Signup] Response status:", response.status);
+            console.log("[Signup] Response data:", response.data);
+            
+            console.log("[Signup] Signup successful, calling checkAuth()");
+            await checkAuth();
+            console.log("[Signup] Auth check complete, navigating to /generate");
+            navigate("/generate");
+        } catch (error) {
+            const status = error?.response?.status;
+            const errorData = error?.response?.data;
+            
+            console.log("[Signup] Error status:", status);
+            console.log("[Signup] Error data:", errorData);
+            console.log("[Signup] Full error:", error);
+            
+            // Handle specific error messages from backend
+            if (status === 409) {
+                setErrorMessage("User already exists with this email");
+            } else if (status === 400) {
+                setErrorMessage(errorData?.message || "Invalid email or weak password");
+            } else if (errorData?.message) {
+                setErrorMessage(errorData.message);
+            } else {
+                setErrorMessage("Signup failed. Please try again.");
+            }
+        } finally {
+            setLoading(false);
+        }
     };
 
     const handleGoogleSignIn = () => {
-        console.log("Google Sign Up clicked");
-        // Google OAuth integration will go here
+        window.location.href = `${apiBaseUrl}/api/auth/google`;
     };
 
     return (
@@ -118,6 +169,10 @@ export default function SignupPage() {
                         </div>
 
                         <form onSubmit={handleSubmit} className="space-y-4">
+                            {errorMessage && (
+                                <p className="text-sm text-red-400 text-center">{errorMessage}</p>
+                            )}
+
                             {/* Name Field */}
                             <div className="relative">
                                 <User className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-500" />
@@ -128,6 +183,7 @@ export default function SignupPage() {
                                     onChange={handleChange}
                                     placeholder="Name"
                                     required
+                                    disabled={loading}
                                     className="w-full pl-12 pr-4 py-3 bg-slate-800/50 border border-slate-700 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder:text-slate-500 transition"
                                 />
                             </div>
@@ -142,6 +198,7 @@ export default function SignupPage() {
                                     onChange={handleChange}
                                     placeholder="Email id"
                                     required
+                                    disabled={loading}
                                     className="w-full pl-12 pr-4 py-3 bg-slate-800/50 border border-slate-700 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder:text-slate-500 transition"
                                 />
                             </div>
@@ -156,6 +213,7 @@ export default function SignupPage() {
                                     onChange={handleChange}
                                     placeholder="Password"
                                     required
+                                    disabled={loading}
                                     className="w-full pl-12 pr-4 py-3 bg-slate-800/50 border border-slate-700 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder:text-slate-500 transition"
                                 />
                             </div>
@@ -170,28 +228,20 @@ export default function SignupPage() {
                                     onChange={handleChange}
                                     placeholder="Confirm password"
                                     required
+                                    disabled={loading}
                                     className="w-full pl-12 pr-4 py-3 bg-slate-800/50 border border-slate-700 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-white placeholder:text-slate-500 transition"
                                 />
-                            </div>
-
-                            {/* Forgot Password Link */}
-                            <div className="text-right">
-                                <Link
-                                    to="#"
-                                    className="text-sm text-blue-400 hover:text-blue-300 transition font-medium"
-                                >
-                                    Forget password?
-                                </Link>
                             </div>
 
                             {/* Submit Button */}
                             <motion.button
                                 type="submit"
-                                className="w-full py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-bold rounded-full transition active:scale-95 mt-6"
+                                disabled={loading}
+                                className="w-full py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-bold rounded-full transition active:scale-95 mt-6 disabled:opacity-50"
                                 whileHover={{ scale: 1.02 }}
                                 whileTap={{ scale: 0.98 }}
                             >
-                                Sign up
+                                {loading ? "Signing up..." : "Sign up"}
                             </motion.button>
                         </form>
 

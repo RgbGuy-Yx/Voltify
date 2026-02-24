@@ -3,15 +3,13 @@ import FormInput from "./form-input";
 import AspectRatioSelector from "./aspect-ratio-selector";
 import StyleSelector from "./style-selector";
 import ColorSchemePicker from "./color-scheme-picker";
-import FileUpload from "./file-upload";
 import FormTextarea from "./form-textarea";
-import ModelTierSelector from "./model-tier-selector";
 
 export default function ThumbnailGenerator({
     formData,
     onFormChange,
     onGenerate,
-    isGenerating,
+    loading,
 }) {
     return (
         <div className="bg-gray-950 border border-gray-700 rounded-lg p-6 space-y-5">
@@ -38,8 +36,8 @@ export default function ThumbnailGenerator({
 
                 {/* Aspect Ratio */}
                 <AspectRatioSelector
-                    value={formData.aspectRatio}
-                    onChange={(value) => onFormChange("aspectRatio", value)}
+                    value={formData.aspect_ratio}
+                    onChange={(value) => onFormChange("aspect_ratio", value)}
                 />
 
                 {/* Thumbnail Style */}
@@ -50,36 +48,18 @@ export default function ThumbnailGenerator({
 
                 {/* Color Scheme */}
                 <ColorSchemePicker
-                    value={formData.colorScheme}
-                    onChange={(value) => onFormChange("colorScheme", value)}
+                    value={formData.color_scheme}
+                    onChange={(value) => onFormChange("color_scheme", value)}
                 />
-
-                {/* Model Tier Selector */}
-                <ModelTierSelector
-                    value={formData.modelTier}
-                    onChange={(value) => onFormChange("modelTier", value)}
-                />
-
-                {/* File Upload - Only show for Premium */}
-                {formData.modelTier === "premium" && (
-                    <FileUpload
-                        label="Upload Your Photo"
-                        onChange={(file) => onFormChange("userPhoto", file)}
-                        fileName={
-                            formData.userPhoto
-                                ? formData.userPhoto.name
-                                : null
-                        }
-                    />
-                )}
 
                 {/* Additional Prompt */}
                 <FormTextarea
                     label="Additional Prompts"
-                    value={formData.additionalPrompt}
-                    onChange={(value) =>
-                        onFormChange("additionalPrompt", value)
-                    }
+                    value={formData.user_prompt}
+                    onChange={(value) => {
+                        onFormChange("user_prompt", value);
+                        onFormChange("description", value);
+                    }}
                     placeholder="Add specific instructions or preferences..."
                     rows={3}
                 />
@@ -87,14 +67,14 @@ export default function ThumbnailGenerator({
                 {/* Generate Button */}
                 <button
                     onClick={onGenerate}
-                    disabled={!formData.title || isGenerating}
+                    disabled={!formData.title || loading}
                     className={`w-full py-2.5 px-4 rounded-lg font-medium text-sm transition flex items-center justify-center gap-2 ${
-                        isGenerating || !formData.title
+                        loading || !formData.title
                             ? "bg-gray-800 text-gray-600 cursor-not-allowed"
                             : "bg-gray-900 text-gray-100 border border-gray-700 hover:border-gray-600 active:bg-gray-800"
                     }`}
                 >
-                    {isGenerating ? (
+                    {loading ? (
                         <>
                             <Loader2 className="w-4 h-4 animate-spin" />
                             Generating

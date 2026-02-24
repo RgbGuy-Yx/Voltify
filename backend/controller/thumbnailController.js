@@ -1,5 +1,115 @@
 const Thumbnail = require("../models/Thumbnail");
 const ai = require("../config/gemini");
+const cloudinary = require("cloudinary").v2;
+
+const GEMINI_IMAGE_MODEL =
+  process.env.GEMINI_IMAGE_MODEL || "gemini-2.0-flash-exp-image-generation";
+
+cloudinary.config({ secure: true });
+
+const isLikelyBase64 = (value) => {
+  if (!value || typeof value !== "string") {
+    return false;
+  }
+
+  const normalized = value.replace(/\s/g, "");
+  if (!normalized || normalized.length < 100) {
+    return false;
+  }
+
+  return /^[A-Za-z0-9+/=]+$/.test(normalized);
+};
+
+const parseRetryAfterSeconds = (errorMessage = "") => {
+  const match = errorMessage.match(/Please retry in\s+([0-9]+(?:\.[0-9]+)?)s/i);
+
+  if (!match) {
+    return null;
+  }
+
+  const retryAfter = Math.ceil(Number(match[1]));
+  return Number.isNaN(retryAfter) ? null : retryAfter;
+};
+
+const extractImageDataFromGeminiResponse = (response) => {
+  const candidates = response?.candidates || [];
+
+  for (const candidate of candidates) {
+    const parts = candidate?.content?.parts || [];
+    for (const part of parts) {
+      if (part?.inlineData?.data) {
+        return {
+          base64: part.inlineData.data,
+          mimeType: part.inlineData.mimeType || "image/png",
+        };
+      }
+    }
+  }
+
+  const rawText = response?.text?.();
+  if (!rawText || typeof rawText !== "string") {
+    throw new Error("Gemini did not return image data");
+  }
+
+  const trimmed = rawText.trim();
+  const dataUrlMatch = trimmed.match(/^data:(image\/[\w.+-]+);base64,([A-Za-z0-9+/=\r\n]+)$/);
+
+  if (dataUrlMatch) {
+    return {
+      mimeType: dataUrlMatch[1],
+      base64: dataUrlMatch[2].replace(/\s/g, ""),
+    };
+  }
+
+  const normalized = trimmed
+    .replace(/^```[a-zA-Z]*\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
+
+  if (isLikelyBase64(normalized)) {
+    return {
+      mimeType: "image/png",
+      base64: normalized.replace(/\s/g, ""),
+    };
+  }
+
+  throw new Error("Gemini response did not contain valid base64 image data");
+};
+
+const uploadToCloudinary = async (buffer) => {
+  if (
+    !process.env.CLOUDINARY_URL &&
+    (!process.env.CLOUDINARY_CLOUD_NAME ||
+      !process.env.CLOUDINARY_API_KEY ||
+      !process.env.CLOUDINARY_API_SECRET)
+  ) {
+    throw new Error(
+      "Cloudinary credentials missing. Set CLOUDINARY_URL or CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET"
+    );
+  }
+
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: "voltify-thumbnails",
+        resource_type: "image",
+      },
+      (error, result) => {
+        if (error) {
+          return reject(error);
+        }
+
+        if (!result?.secure_url) {
+          return reject(new Error("Cloudinary upload did not return secure_url"));
+        }
+
+        resolve(result.secure_url);
+      }
+    );
+
+    stream.end(buffer);
+  });
+};
 
 // Style descriptions for prompt generation
 const stylePrompts = {
@@ -28,6 +138,8 @@ const colorSchemeDescriptions = {
  * Protected Route
  */
 exports.createThumbnail = async (req, res) => {
+  let thumbnail;
+
   try {
     // Get userId from session
     const userId = req.session.userId;
@@ -59,7 +171,7 @@ exports.createThumbnail = async (req, res) => {
     }
 
     // Create initial thumbnail document with isGenerating: true
-    let thumbnail = new Thumbnail({
+    thumbnail = new Thumbnail({
       userId,
       title,
       description,
@@ -118,16 +230,35 @@ Create a thumbnail that stops scrolling and demands clicks.`;
     // 4. Store the prompt
     thumbnail.prompt_used = finalPrompt;
 
+    if (!process.env.GEMINI_API_KEY) {
+      throw new Error("GEMINI_API_KEY is missing in backend .env");
+    }
+
     // 5. Call Gemini image generation model
-    const model = ai.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = ai.getGenerativeModel({ model: GEMINI_IMAGE_MODEL });
     const result = await model.generateContent(finalPrompt);
     const response = await result.response;
-    const generatedImageUrl = response.text().trim();
+    const { base64 } = extractImageDataFromGeminiResponse(response);
+
+    let imageUrl;
+    try {
+      const buffer = Buffer.from(base64, "base64");
+
+      if (!buffer.length) {
+        throw new Error("Generated image buffer is empty");
+      }
+
+      imageUrl = await uploadToCloudinary(buffer);
+    } catch (uploadError) {
+      console.error("Cloudinary upload failed:", uploadError);
+      throw new Error(`Failed to upload generated thumbnail to Cloudinary: ${uploadError.message}`);
+    }
 
     // ============================================
     // Update thumbnail with generated content
     // ============================================
-    thumbnail.image_url = generatedImageUrl;
+    thumbnail.image_url = imageUrl;
+    thumbnail.cloudinary_image_url = imageUrl;
     thumbnail.isGenerating = false;
 
     // Save updated thumbnail
@@ -139,9 +270,42 @@ Create a thumbnail that stops scrolling and demands clicks.`;
     });
   } catch (error) {
     console.error("Error creating thumbnail:", error);
+
+    if (thumbnail && thumbnail.isGenerating) {
+      try {
+        thumbnail.isGenerating = false;
+        await thumbnail.save();
+      } catch (saveError) {
+        console.error("Failed to update thumbnail generation state:", saveError);
+      }
+    }
+
+    const errorMessage = error?.message || "Unknown error";
+    const isQuotaError =
+      errorMessage.includes("429 Too Many Requests") ||
+      errorMessage.includes("Quota exceeded") ||
+      errorMessage.includes("rate-limits") ||
+      errorMessage.includes("RESOURCE_EXHAUSTED");
+
+    if (isQuotaError) {
+      const retryAfter = parseRetryAfterSeconds(errorMessage);
+
+      if (retryAfter) {
+        res.set("Retry-After", String(retryAfter));
+      }
+
+      return res.status(429).json({
+        success: false,
+        message: "Gemini quota exceeded. Please retry later or enable billing in Google AI Studio.",
+        retryAfterSeconds: retryAfter,
+        error: errorMessage,
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Failed to create thumbnail",
+      error: errorMessage,
     });
   }
 };
@@ -229,6 +393,74 @@ exports.getThumbnailById = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch thumbnail",
+    });
+  }
+};
+
+/**
+ * Delete a specific thumbnail by ID
+ * DELETE /api/thumbnails/:id
+ * Protected Route
+ */
+exports.deleteThumbnail = async (req, res) => {
+  try {
+    // Get userId from session
+    const userId = req.session.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "User not authenticated",
+      });
+    }
+
+    // Get thumbnail ID from params
+    const { id } = req.params;
+
+    // Find thumbnail
+    const thumbnail = await Thumbnail.findById(id);
+
+    // Check if thumbnail exists
+    if (!thumbnail) {
+      return res.status(404).json({
+        success: false,
+        message: "Thumbnail not found",
+      });
+    }
+
+    // Ensure thumbnail belongs to logged-in user
+    if (thumbnail.userId.toString() !== userId) {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized access to this thumbnail",
+      });
+    }
+
+    // Delete image from Cloudinary if it exists
+    if (thumbnail.image_url) {
+      const imageUrl = new URL(thumbnail.image_url);
+      const pathnameParts = imageUrl.pathname.split("/").filter(Boolean);
+      const fileWithExtension = pathnameParts[pathnameParts.length - 1] || "";
+      const filename = fileWithExtension.split(".")[0];
+
+      if (filename) {
+        const publicId = `voltify-thumbnails/${filename}`;
+        await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+      }
+    }
+
+    // Delete thumbnail document from MongoDB
+    await Thumbnail.findByIdAndDelete(id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Thumbnail deleted successfully",
+    });
+  } catch (error) {
+    console.error("Error deleting thumbnail:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete thumbnail",
     });
   }
 };
