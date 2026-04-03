@@ -7,7 +7,11 @@ const {
 	getUserThumbnails,
 	getThumbnailById,
 	deleteThumbnail,
+	getCommunityThumbnails,
 } = require("../controller/thumbnailController");
+
+// Public route - no auth required
+router.get("/community", getCommunityThumbnails);
 
 router.post("/", protect, createThumbnail);
 router.get("/", protect, getUserThumbnails);

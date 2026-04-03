@@ -91,6 +91,12 @@ export default function CommunityPage() {
                             </h3>
                             <div className="space-y-2">
                                 <div className="flex items-center gap-2">
+                                    <span className="text-xs text-gray-500">By:</span>
+                                    <span className="text-sm text-blue-300 font-medium">
+                                        {thumbnail.userName || "Unknown User"}
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-2">
                                     <span className="text-xs text-gray-500">Style:</span>
                                     <span className="text-sm text-gray-300 font-medium">
                                         {thumbnail.style}

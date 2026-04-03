@@ -65,8 +65,8 @@ export default function Navbar() {
             },
         ]),
         {
-            href: "/my-contact",
-            text: "Contact Us",
+            href: "/community",
+            text: "Community",
         },
     ];
     return (
