@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import axiosInstance from "../utils/axiosInstance";
+import voltifyLogo from "../assets/logo.svg";
 
 export default function Navbar() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -77,9 +78,9 @@ export default function Navbar() {
                 viewport={{ once: true }}
                 transition={{ type: "spring", stiffness: 250, damping: 70, mass: 1 }}
             >
-                <a href="https://prebuiltui.com?utm_source=agentix">
-                    <img className="h-9 w-auto" src="/assets/logo.svg" width={138} height={36} alt="logo" />
-                </a>
+                <Link to="/">
+                    <img className="h-9 w-auto" src={voltifyLogo} width={138} height={36} alt="Voltify logo" />
+                </Link>
 
                 <div className="hidden lg:flex items-center gap-8 transition duration-500">
                     {navlinks.map((link) => (

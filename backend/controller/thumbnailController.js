@@ -105,6 +105,8 @@ const buildNvidiaPrompt = ({
     description ? `Context: ${normalizePromptText(description)}.` : "",
     styleDescription ? `Style: ${normalizePromptText(styleDescription)}.` : "",
     colorDescription ? `Color palette: ${normalizePromptText(colorDescription)}.` : "",
+    // We handle dimension calculation in fetchNvidiaFluxImageBuffer, 
+    // but keeping it in prompt helps some models.
     `Aspect ratio: ${normalizePromptText(aspectRatio || "16:9")}.`,
     textOverlay
       ? "Use bold readable text overlay, strong contrast, clear focal subject, clean depth separation."
@@ -115,15 +117,33 @@ const buildNvidiaPrompt = ({
   return clampPromptLength(parts.join(" "));
 };
 
-const fetchNvidiaFluxImageBuffer = async (prompt) => {
+const getDimensionsFromAspectRatio = (aspectRatio) => {
+  // Target around 1024x1024 total area or slightly more for quality
+  // standard formats for Flux/stable diffusion sueleen ser multiplos de 8 o 16
+  switch (aspectRatio) {
+    case "16:9":
+      return { width: 1280, height: 720 };
+    case "9:16":
+      return { width: 720, height: 1280 };
+    case "4:3":
+      return { width: 1024, height: 768 };
+    case "1:1":
+    default:
+      return { width: 1024, height: 1024 };
+  }
+};
+
+const fetchNvidiaFluxImageBuffer = async (prompt, aspectRatio) => {
   const apiKey = (process.env.NVIDIA_API_KEY || "").trim();
 
   if (!apiKey) {
     throw new Error("NVIDIA_API_KEY is missing in backend .env");
   }
 
-  const width = Number(process.env.NVIDIA_IMAGE_WIDTH) || NVIDIA_DEFAULT_WIDTH;
-  const height = Number(process.env.NVIDIA_IMAGE_HEIGHT) || NVIDIA_DEFAULT_HEIGHT;
+  const { width: dynamicWidth, height: dynamicHeight } = getDimensionsFromAspectRatio(aspectRatio);
+
+  const width = Number(process.env.NVIDIA_IMAGE_WIDTH) || dynamicWidth;
+  const height = Number(process.env.NVIDIA_IMAGE_HEIGHT) || dynamicHeight;
   const seed = Number(process.env.NVIDIA_IMAGE_SEED ?? NVIDIA_DEFAULT_SEED);
   const steps = Number(process.env.NVIDIA_IMAGE_STEPS) || NVIDIA_DEFAULT_STEPS;
 
@@ -328,7 +348,7 @@ exports.createThumbnail = async (req, res) => {
 
     // 5. Generate image with NVIDIA FLUX endpoint
     console.log("[NVIDIA FLUX] Requesting generated image for prompt:", finalPrompt);
-    const imageBuffer = await fetchNvidiaFluxImageBuffer(finalPrompt);
+    const imageBuffer = await fetchNvidiaFluxImageBuffer(finalPrompt, aspect_ratio || "16:9");
 
     let imageUrl;
     try {

@@ -1,7 +1,11 @@
 import SectionTitle from "../components/section-title";
-import { Check } from "lucide-react";
+import { Check, X, AlertCircle } from "lucide-react";
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 
 export default function TrustedCompanies() {
+    const [showError, setShowError] = useState(false);
+
     const pricingPlans = [
         {
             name: "Starter",
@@ -79,6 +83,7 @@ export default function TrustedCompanies() {
                             <span className="text-slate-400"> / {plan.credits}</span>
                         </div>
                         <button
+                            onClick={() => setShowError(true)}
                             className={`w-full py-2.5 rounded-lg font-semibold mb-8 transition active:scale-95 ${
                                 plan.popular
                                     ? "bg-gradient-to-r from-blue-500 to-blue-600 text-white hover:opacity-90"
@@ -98,6 +103,49 @@ export default function TrustedCompanies() {
                     </div>
                 ))}
             </div>
+
+            <AnimatePresence>
+                {showError && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm px-6"
+                        onClick={() => setShowError(false)}
+                    >
+                        <motion.div
+                            initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                            animate={{ scale: 1, opacity: 1, y: 0 }}
+                            exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                            className="bg-slate-900 border border-slate-800 p-8 rounded-2xl max-w-sm w-full shadow-2xl relative"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <button
+                                onClick={() => setShowError(false)}
+                                className="absolute top-4 right-4 text-slate-400 hover:text-white transition"
+                            >
+                                <X className="size-5" />
+                            </button>
+
+                            <div className="flex flex-col items-center text-center">
+                                <div className="size-16 bg-red-500/10 rounded-full flex items-center justify-center mb-6">
+                                    <AlertCircle className="size-8 text-red-500" />
+                                </div>
+                                <h3 className="text-xl font-bold text-white mb-2">Payment Pending</h3>
+                                <p className="text-slate-400">
+                                    Our payment integration is currently under development. Please check back later!
+                                </p>
+                                <button
+                                    onClick={() => setShowError(false)}
+                                    className="mt-8 w-full py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-semibold transition"
+                                >
+                                    Understood
+                                </button>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </section>
     );
 }
